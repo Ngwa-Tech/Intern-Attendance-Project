@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attendance System</title>
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f5f5f5;
+        margin: 0;
+        padding: 20px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+    }
+     
+    label {
+        display: block;
+        margin-top: 10px;
+        font-weight: 500;
+        text-align: left;
+        padding: 12px;
+    }
+
+    .container {
+        background: white;
+        padding: 30px 20px;
+        border-radius: 10px;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        width: 100%;
+        max-width: 400px;
+        text-align: center;
+    }
+
+    h2 {
+        margin-bottom: 20px;
+        color: #333;
+    }
+
+    input, select, button {
+        width: 90%;
+        padding: 12px;
+        margin: 10px 0;
+        font-size: 16px;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+        outline: none;
+         margin-top: 0px;
+          margin-bottom: 5px;
+    }
+
+    input:focus, select:focus {
+        border-color: #007BFF;
+    }
+    
+    button {
+        background-color: #106aca;
+        color: white;
+        border: none;
+        cursor: pointer;
+        font-weight: bold;
+        transition: background 0.3s;
+    }
+
+    button:hover {
+        background-color: #0056b3;
+    }
+
+    #map {
+        width: 100%;
+        height: 300px;
+        margin-top: 20px;
+        display: none;
+        border-radius: 10px;
+    }
+
+    #error {
+        color: red;
+        margin-top: 10px;
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Attendance Login</h2>
+     <label for="name">UserName</label>
+    <input type="text" id="name" placeholder="Enter Name" required><br>
+    <label for="password">Password</label>
+    <input type="password" id="password" placeholder="Enter Password" required><br>
+     <label for="mode">Are you online or onsite</label>
+    <select id="mode" >
+        <option value="">Select Mode</option>
+        <option value="online">Online</option>
+        <option value="onsite">Onsite</option>
+    </select><br>
+    <button onclick="login()">Login</button>
+
+    <div id="map"></div>
+    <div id="error"></div>
+</div>
+
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const officeLat = 5.9570;
+const officeLng = 10.1590; 
+const officeRadius = 50; 
+let map, userMarker, officeMarker;
+
+
+function getDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371e3; 
+    const φ1 = lat1 * Math.PI/180;
+    const φ2 = lat2 * Math.PI/180;
+    const Δφ = (lat2-lat1) * Math.PI/180;
+    const Δλ = (lon2-lon1) * Math.PI/180;
+
+    const a = Math.sin(Δφ/2)**2 +
+              Math.cos(φ1) * Math.cos(φ2) *
+              Math.sin(Δλ/2)**2;
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
+    return R * c; 
+}
+
+
+function login() {
+    const name = document.getElementById("name").value;
+    const password = document.getElementById("password").value;
+    const modeSelect = document.getElementById("mode");
+    const errorDiv = document.getElementById("error");
+
+    if (!name || !password) {
+        alert("Please enter name and password");
+        return;
+    }
+
+    if (!navigator.geolocation) {
+        alert("Geolocation not supported by this browser.");
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(position => {
+        const userLat = position.coords.latitude;
+        const userLng = position.coords.longitude;
+
+        // Show map after getting location
+        document.getElementById("map").style.display = "block";
+
+        // Initialize map if not already
+        if (!map) {
+            map = L.map('map').setView([userLat, userLng], 16);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(map);
+
+            officeMarker = L.marker([officeLat, officeLng]).addTo(map)
+                .bindPopup("Office - Foncha Junction, Bamenda")
+                .openPopup();
+
+            L.circle([officeLat, officeLng], {
+                color: 'green',
+                fillColor: '#00FF00',
+                fillOpacity: 0.2,
+                radius: officeRadius
+            }).addTo(map);
+        }
+
+        // Add or update user marker
+        if (userMarker) {
+            userMarker.setLatLng([userLat, userLng]);
+        } else {
+            userMarker = L.marker([userLat, userLng]).addTo(map)
+                .bindPopup("You are here")
+                .openPopup();
+        }
+
+        // Center map
+        map.setView([userLat, userLng], 16);
+
+        // Distance check
+        const distance = getDistance(userLat, userLng, officeLat, officeLng);
+
+        if (distance <= officeRadius) {
+            modeSelect.value = "onsite";
+            errorDiv.innerHTML = "";
+            alert("You are onsite! Redirecting to logbook...");
+            window.location.href = "logbook.html"; // Create this logbook page
+        } else {
+            modeSelect.value = "online";
+            errorDiv.innerHTML = `You are not within office radius. Distance: ${distance.toFixed(2)} meters`;
+        }
+    }, error => {
+        alert("Error getting your location: " + error.message);
+    });
+   
+ function login() {
+            const mode = document.getElementById('mode').value;
+
+            if (mode === "onsite") {
+                window.location.href = "logbook.html";
+            } else {
+                alert("You must be onsite to log in.");
+            }
+        }
+       
+}
+          
+</script>
+
+</body>
+</html>
